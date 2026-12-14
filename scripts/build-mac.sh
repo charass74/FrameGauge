@@ -13,7 +13,7 @@ plutil -lint "$app/Contents/Info.plist"
 python3 scripts/icon.py "$work" --mac
 iconutil -c icns "$work/FrameGauge.iconset" -o "$app/Contents/Resources/FrameGauge.icns"
 for arch in arm64 x86_64; do
-    xcrun swiftc -swift-version 5 -O -target "$arch-apple-macosx13.0" macOS/*.swift \
+    xcrun swiftc -parse-as-library -swift-version 5 -O -target "$arch-apple-macosx13.0" macOS/*.swift \
         -framework AppKit -framework SwiftUI -framework IOKit -framework ScreenCaptureKit \
         -framework CoreMedia -o "$work/FrameGauge-$arch"
 done

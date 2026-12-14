@@ -93,12 +93,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-if CommandLine.arguments.contains("--self-test") {
-    testMetrics()
-} else {
-    let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.setActivationPolicy(.regular)
-    app.delegate = delegate
-    app.run()
+@main
+struct FrameGaugeApp {
+    @MainActor static func main() {
+        if CommandLine.arguments.contains("--self-test") {
+            testMetrics()
+            return
+        }
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
 }
