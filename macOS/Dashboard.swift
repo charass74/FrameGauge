@@ -134,27 +134,27 @@ struct Trace: View {
     }
 
     private func draw(_ context: inout GraphicsContext, _ size: CGSize) {
-            var grid = Path()
-            for fraction: CGFloat in [0, 0.5, 1] {
-                let y = max(1, (size.height-1) * fraction)
-                grid.move(to: CGPoint(x: 0, y: y))
-                grid.addLine(to: CGPoint(x: size.width, y: y))
-            }
-            context.stroke(grid, with: .color(.white.opacity(0.09)), lineWidth: 1)
-            var line = Path()
-            var last: CGPoint?
-            for (i, v) in points.enumerated() {
-                guard let v else { last = nil; continue }
-                let x = size.width * CGFloat(60 - points.count + i) / 59
-                let level = CGFloat(1.0 - min(v/limit, 1.0))
-                let p = CGPoint(x: x, y: 2 + (size.height - 4) * level)
-                if last == nil { line.move(to: p) } else { line.addLine(to: p) }
-                last = p
-            }
-            context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            if let p = last {
-                context.fill(Path(ellipseIn: CGRect(x: p.x-3, y: p.y-3, width: 6, height: 6)), with: .color(tint))
-            }
+        var grid = Path()
+        for fraction: CGFloat in [0, 0.5, 1] {
+            let y = max(1, (size.height-1) * fraction)
+            grid.move(to: CGPoint(x: 0, y: y))
+            grid.addLine(to: CGPoint(x: size.width, y: y))
+        }
+        context.stroke(grid, with: .color(.white.opacity(0.09)), lineWidth: 1)
+        var line = Path()
+        var last: CGPoint?
+        for (i, v) in points.enumerated() {
+            guard let v else { last = nil; continue }
+            let x = size.width * CGFloat(60 - points.count + i) / 59
+            let level = CGFloat(1.0 - min(v/limit, 1.0))
+            let p = CGPoint(x: x, y: 2 + (size.height - 4) * level)
+            if last == nil { line.move(to: p) } else { line.addLine(to: p) }
+            last = p
+        }
+        context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        if let p = last {
+            context.fill(Path(ellipseIn: CGRect(x: p.x-3, y: p.y-3, width: 6, height: 6)), with: .color(tint))
+        }
     }
 }
 
@@ -179,6 +179,15 @@ struct Stat: View {
 struct Dashboard: View {
     @ObservedObject var model: Monitor
     var rates: [Double?] { model.history.map(\.fps) }
+    var rateLimit: Double {
+        let maximum = rates.compactMap { $0 }.max() ?? 0
+        return max(60, ceil(maximum / 30) * 30)
+    }
+    func title(for window: SCWindow) -> String {
+        let app = window.owningApplication?.applicationName ?? "App"
+        let name = String((window.title ?? "").prefix(60))
+        return "\(app)  ·  \(name)  #\(window.windowID)"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -196,7 +205,7 @@ struct Dashboard: View {
                     Picker("遊戲", selection: Binding(get: { model.selected }, set: { model.select($0) })) {
                         Text("選擇遊戲視窗").tag(CGWindowID(0))
                         ForEach(model.windows, id: \.windowID) { w in
-                            Text((w.owningApplication?.applicationName ?? "App") + "  ·  " + (w.title ?? "") + "  #\(w.windowID)")
+                            Text(verbatim: title(for: w))
                                 .lineLimit(1).tag(w.windowID)
                         }
                     }.labelsHidden().frame(maxWidth: .infinity)
@@ -222,7 +231,7 @@ struct Dashboard: View {
                         Text(String(format: "%.1f ms / 幀", 1000 / fps)).monospacedDigit().foregroundColor(muted)
                     }
                 }
-                Trace(points: rates, tint: mint, limit: max(60, ceil((rates.compactMap { $0 }.max() ?? 0) / 30) * 30)).frame(height: 70)
+                Trace(points: rates, tint: mint, limit: rateLimit).frame(height: 70)
             }.padding(16).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
             HStack(spacing: 12) {
                 Stat(label: "CPU", value: model.current.cpu, tint: blue, points: model.history.map(\.cpu))
