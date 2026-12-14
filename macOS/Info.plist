@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>FrameGauge</string>
+    <key>CFBundleDisplayName</key><string>FrameGauge</string>
+    <key>CFBundleExecutable</key><string>FrameGauge</string>
+    <key>CFBundleIconFile</key><string>FrameGauge</string>
+    <key>CFBundleIdentifier</key><string>io.github.charass74.FrameGauge</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>zh_TW</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSScreenCaptureUsageDescription</key><string>選取遊戲視窗後，只統計畫面更新時間，不儲存或上傳影像。</string>
+</dict>
+</plist>
