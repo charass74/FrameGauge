@@ -4,13 +4,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested files as the v1.0.0 release
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,3 +28,41 @@ jobs:
           name: macOS
           path: dist/*.dmg
           if-no-files-found: error
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/build-windows.ps1 -Test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows
+          path: dist/FrameGauge.exe
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [mac, windows]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish Windows, macOS and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git archive --format zip --prefix=FrameGauge/ -o dist/FrameGauge-1.0.0-source.zip HEAD
+          cd dist
+          sha256sum FrameGauge.exe FrameGauge-macOS-universal.dmg FrameGauge-1.0.0-source.zip > SHA256SUMS.txt
+          gh release create v1.0.0 --target "$GITHUB_SHA" --title 'FrameGauge 1.0.0' \
+            --notes-file ../RELEASE.md FrameGauge.exe FrameGauge-macOS-universal.dmg FrameGauge-1.0.0-source.zip SHA256SUMS.txt
