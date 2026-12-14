@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test, [switch]$BorderlessTest, [string]$Python = 'python')
+param([switch]$Test, [switch]$BorderlessTest, [switch]$LiveTest, [string]$Python = 'python')
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 if (![Environment]::Is64BitProcess) { throw 'Use a 64-bit PowerShell process.' }
@@ -41,5 +41,11 @@ if ($Test) {
         if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
         if ($process.ExitCode -ne 0) { throw "$kind failed with exit code $($process.ExitCode)" }
     }
+}
+if ($LiveTest) {
+    & "$fx\csc.exe" /nologo /codepage:65001 /platform:x64 @refs /resource:build\PresentMon.exe,PresentMon.exe /out:build\PresentLoop.exe Windows\Frames.cs Windows\Present.cs tests\PresentLoop.cs
+    if ($LASTEXITCODE -ne 0) { throw 'D3D11 integration test did not compile.' }
+    & '.\build\PresentLoop.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'Live FPS test failed.' }
 }
 Get-FileHash dist\FrameGauge.exe -Algorithm SHA256

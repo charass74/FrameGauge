@@ -55,7 +55,7 @@ Windows 執行檔未做發行者簽章。Mac App 採 ad-hoc 簽章，未經 Appl
 .\scripts\build-windows.ps1 -Test
 ```
 
-輸出在 `dist\FrameGauge.exe`。加上 `-BorderlessTest` 會短暫開啟無邊框全螢幕測試視窗，驗證浮窗層級和滑鼠穿透。在有圖形桌面的電腦也可從可寫入的測試資料夾執行 `FrameGauge.exe --exercise`，以程式自己的動態視窗驗證擷取模式並輸出面板與浮窗的 PNG。
+輸出在 `dist\FrameGauge.exe`。加上 `-BorderlessTest` 會短暫開啟無邊框全螢幕測試視窗，驗證浮窗層級和滑鼠穿透。若有 ETW 追蹤權限，加上 `-LiveTest` 可建立 D3D11 測試視窗，比對 PresentMon 讀數和實際提交頻率。在有圖形桌面的電腦也可從可寫入的測試資料夾執行 `FrameGauge.exe --exercise`，以程式自己的動態視窗驗證擷取模式並輸出面板與浮窗的 PNG。
 
 **macOS** 需要 Xcode、macOS SDK、Python 3 及可用的圖形桌面。腳本會分別編譯 arm64 和 x86_64，合併、簽署、測試，並重新掛載 DMG 檢查內容。
 
