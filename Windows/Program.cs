@@ -18,7 +18,7 @@ namespace FrameGauge
         static int Main(string[] args)
         {
             string arg=args.Length==1?args[0]:"";
-            if (arg=="--self-test" || arg=="--smoke-test" || arg=="--exercise") return Checks.Run(arg);
+            if (arg=="--self-test" || arg=="--smoke-test" || arg=="--exercise" || arg=="--borderless-test") return Checks.Run(arg);
             try
             {
                 var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };

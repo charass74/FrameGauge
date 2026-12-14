@@ -16,6 +16,7 @@ namespace FrameGauge
     {
         static readonly StringBuilder log=new StringBuilder();
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint cmd);
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(long point);
         static void Require(bool value, string name)
         {
             if (!value) throw new InvalidOperationException(name);
@@ -30,7 +31,7 @@ namespace FrameGauge
             try
             {
                 if (mode=="--self-test") Metrics();
-                else Interface(mode=="--exercise");
+                else Interface(mode=="--exercise",mode=="--borderless-test");
                 return 0;
             }
             catch (Exception e) { log.AppendLine(e.ToString()); return 1; }
@@ -96,7 +97,7 @@ namespace FrameGauge
             return false;
         }
 
-        static void Interface(bool exercise)
+        static void Interface(bool exercise, bool borderless)
         {
             var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
             using (var ui=new Dashboard(true))
@@ -110,7 +111,14 @@ namespace FrameGauge
                 ui.Main.Loaded+=delegate {
                     try
                     {
-                        if (exercise)
+                        if (borderless)
+                        {
+                            test=new Window { Left=0,Top=0,Width=SystemParameters.PrimaryScreenWidth,Height=SystemParameters.PrimaryScreenHeight,
+                                ShowActivated=false,Topmost=true,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+                                Content="FrameGauge  •  Borderless display test",Foreground=Brushes.White,Background=Brushes.DarkSlateBlue };
+                            test.Show();
+                        }
+                        else if (exercise)
                         {
                             test=new Window { Width=340,Height=150,Top=0,Left=0,ShowInTaskbar=false,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
                                               ShowActivated=false,Topmost=true,Background=Brushes.Teal,Content="FrameGauge  •  HUD test",Foreground=Brushes.White };
@@ -137,6 +145,14 @@ namespace FrameGauge
                         Native.Rect rect;
                         Native.GetWindowRect(handle,out rect);
                         Require(rect.Left>=0 && rect.Top>=0 && rect.Left<100 && rect.Top<100,"top left "+rect.Left+","+rect.Top);
+                        if (borderless)
+                        {
+                            var backdrop=new WindowInteropHelper(test).Handle;
+                            Require(Above(handle,backdrop),"HUD above borderless full-screen window");
+                            long inside=((long)(rect.Top+15)<<32) | (uint)(rect.Left+22);
+                            Require(WindowFromPoint(inside)==backdrop,"hit test reaches the full-screen window through the HUD");
+                            Require(Native.GetForegroundWindow()!=handle,"HUD has no keyboard focus");
+                        }
                         if (exercise)
                         {
                             Require(Above(handle,new WindowInteropHelper(test).Handle),"HUD above newly opened topmost window");

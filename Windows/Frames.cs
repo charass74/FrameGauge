@@ -202,7 +202,11 @@ namespace FrameGauge
             finally { Marshal.Release(raw); }
             d3d = Device();
             item.Closed += Closed;
-            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(d3d, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+            // A small cropped surface is enough to receive the window's frame timestamps.
+            var size=item.Size;
+            size.Width=Math.Min(64,size.Width);
+            size.Height=Math.Min(64,size.Height);
+            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(d3d, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size);
             pool.FrameArrived += Frame;
             session = pool.CreateCaptureSession(item);
             session.IsCursorCaptureEnabled = false;
