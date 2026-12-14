@@ -18,7 +18,7 @@ for arch in arm64 x86_64; do
         -framework CoreMedia -o "$work/FrameGauge-$arch"
 done
 lipo -create "$work/FrameGauge-arm64" "$work/FrameGauge-x86_64" -output "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
 lipo -info "$bin"
 codesign --force --sign - --timestamp=none "$app"
 codesign -vv --strict --verify "$app"
