@@ -1,0 +1,12 @@
+/build/
+/dist/
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+*.log
+*.pdb
+*.dSYM/
+__pycache__/
