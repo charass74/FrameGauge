@@ -22,7 +22,7 @@ $refs+=@('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Obj
 $refs+='/r:System.Xaml.dll'
 $refs+='/r:System.Drawing.dll'
 $refs+='/r:System.Windows.Forms.dll'
-$options = @('/nologo','/codepage:65001','/optimize+','/platform:x64','/target:winexe','/warn:4',
+$options = @('/nologo','/codepage:65001','/optimize+','/unsafe+','/platform:x64','/target:winexe','/warn:4',
     '/win32manifest:Windows\app.manifest', '/win32icon:build\FrameGauge.ico',
     '/resource:build\FrameGauge.png,FrameGauge.png',
     '/resource:Windows\Main.xaml,Main.xaml', '/resource:Windows\Hud.xaml,Hud.xaml',

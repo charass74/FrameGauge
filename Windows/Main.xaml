@@ -174,7 +174,10 @@
         <CheckBox x:Name="ShowHud" IsChecked="True" Content="左上角浮窗"/>
         <TextBlock x:Name="Key" Text="Ctrl + Alt + F10" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12"/>
       </StackPanel>
-      <CheckBox x:Name="Small" Content="只看 FPS" HorizontalAlignment="Right"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <CheckBox x:Name="Small" Content="只看 FPS" Margin="0,0,20,0"/>
+          <CheckBox x:Name="Rtss" Content="RTSS 內嵌" ToolTip="適用於已有 RTSS 的遊戲。會取代桌面浮窗，並依 RTSS 設定在所有支援的遊戲中顯示。"/>
+        </StackPanel>
     </Grid>
     <TextBlock Text="CPU、GPU 為全機使用率。若浮窗被遮住，請將遊戲設為無邊框視窗。" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
   </StackPanel>

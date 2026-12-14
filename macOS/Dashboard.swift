@@ -47,7 +47,7 @@ final class Monitor: ObservableObject {
     }
 
     func sample() {
-        let now = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        let now = ProcessInfo.processInfo.systemUptime
         current = Reading(fps: source?.clock.fps(at: now), cpu: cpu.read(), gpu: GPUCounter.read())
         history.append(current)
         if history.count > 60 { history.removeFirst(history.count - 60) }

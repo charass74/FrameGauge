@@ -73,7 +73,8 @@ namespace FrameGauge
         const int Shortcut=0x46A;
         public readonly Window Main=WindowFrom("Main.xaml");
         public readonly Window Hud=WindowFrom("Hud.xaml");
-        readonly CheckBox show, compact;
+        readonly CheckBox show, compact, embedded;
+        readonly RtssOsd osd = new RtssOsd();
         readonly ComboBox choices;
         readonly Button mode;
         readonly DispatcherTimer timer;
@@ -114,6 +115,7 @@ namespace FrameGauge
             Control<Image>("Brand").Source=logo;
             show=Control<CheckBox>("ShowHud");
             compact=Control<CheckBox>("Small");
+            embedded=Control<CheckBox>("Rtss");
             choices=Control<ComboBox>("Game");
             mode=Control<Button>("Elevate");
             cpuHistory=new Trace(Main,"CpuTrace","Blue");
@@ -141,6 +143,11 @@ namespace FrameGauge
             show.Unchecked+=delegate { Position(); };
             compact.Checked+=delegate { Position(); };
             compact.Unchecked+=delegate { Position(); };
+            embedded.Checked+=delegate {
+                if (osd.TryEnable()) Position();
+                else { embedded.IsChecked=false; alert="其他 FrameGauge 視窗正在使用 RTSS。"; }
+            };
+            embedded.Unchecked+=delegate { osd.Dispose(); alert=null; Position(); };
             timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(500) };
             timer.Tick+=delegate { Tick(); };
             Main.Loaded+=delegate {
@@ -168,6 +175,7 @@ namespace FrameGauge
                 "1. 一般模式：從選單指定遊戲視窗。若沒有 RTSS 讀數，Windows 會擷取該視窗以統計更新時間，可能顯示系統邊框。切回「自動」即停止擷取。\n\n"+
                 "2. PresentMon：允許系統管理員重新啟動後，可自動追蹤前景程式的畫格提交率。也能指定遊戲。部分遊戲或顯示模式可能不提供資料。\n\n"+
                 "3. Ctrl + Alt + F10 切換浮窗。主視窗縮小後仍可使用。若遊戲獨佔螢幕，請使用無邊框全螢幕。\n\n"+
+                "4. 若已安裝並啟用 RTSS 的遊戲內顯示，可勾選「RTSS 內嵌」。支援時會改用 RTSS 的全域位置與樣式，其他使用 RTSS 的遊戲也看得到數字。取消勾選可回到桌面浮窗。\n\n"+
                 "≈ FPS 是視窗更新率估計，受螢幕更新率限制。— 表示暫無資料。全程不儲存或上傳畫面。\n\n"+
                 "FrameGauge 1.0.0  ·  內含 Intel PresentMon 2.6.1（MIT）",
                 "FrameGauge 使用說明", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -234,13 +242,13 @@ namespace FrameGauge
             previousForeground=IntPtr.Zero;
             target=Manual?(Target)choices.SelectedItem:null;
             if (!Manual) { fallback=false; Follow(); }
-            if (Manual && Native.Exists(target) && (fallback || !HasPresent) && !Rtss.Read(target.Pid).HasValue) BeginEstimate();
+            if (Manual && Native.Exists(target) && (fallback || !HasPresent) && (testing || !Rtss.Read(target.Pid).HasValue)) BeginEstimate();
             UpdateValues();
             Position();
         }
         void BeginEstimate()
         {
-            if (testing || blocked || estimate!=null || !Manual || !Native.Exists(target)) return;
+            if (blocked || estimate!=null || !Manual || !Native.Exists(target) || (testing && target.Pid!=Native.Self)) return;
             estimate=new WindowRate();
             try { estimate.Start(target.Handle); }
             catch (Exception) { StopEstimate(); blocked=true; alert="無法擷取這個視窗。請改用 PresentMon，或重新選擇其他視窗。"; }
@@ -248,7 +256,7 @@ namespace FrameGauge
 
         void Follow()
         {
-            if (Manual) return;
+            if (Manual || testing) return;
             var fg=Native.GetForegroundWindow();
             if (previousForeground==fg) return;
             previousForeground=fg;
@@ -340,7 +348,24 @@ namespace FrameGauge
         public void Position()
         {
             if (disposed) return;
-            if (show.IsChecked!=true) { if (Hud.IsVisible) Hud.Hide(); return; }
+            if (show.IsChecked!=true) { osd.Send(null); if (Hud.IsVisible) Hud.Hide(); return; }
+            if (embedded.IsChecked==true && !testing)
+            {
+                bool supported=target!=null && !Native.IsIconic(target.Handle) && Rtss.Read(target.Pid).HasValue;
+                if (supported)
+                {
+                    string line=(estimate==null?"FPS ":"~FPS ")+(fps.HasValue?Number(fps,false):"--");
+                    if (compact.IsChecked!=true) line+="   CPU "+(cpu.HasValue?Number(cpu,true):"--")+"   GPU "+(gpu.HasValue?Number(gpu,true):"--");
+                    if (osd.Send(line))
+                    {
+                        if (Hud.IsVisible) Hud.Hide();
+                        Set(Main,"Status","已切換至 RTSS 全域顯示。若遊戲未顯示數字，請取消「RTSS 內嵌」。");
+                        return;
+                    }
+                }
+                osd.Send(null);
+                Set(Main,"Status","尚未取得 RTSS 遊戲資料或可用欄位，暫時保留左上角桌面浮窗。");
+            }
             ((StackPanel)Hud.FindName("Details")).Visibility=compact.IsChecked==true?Visibility.Collapsed:Visibility.Visible;
             if (!Hud.IsVisible) Hud.Show();
             Native.Place(hudHandle, target==null?IntPtr.Zero:target.Handle);
@@ -352,6 +377,7 @@ namespace FrameGauge
             disposed=true;
             timer.Stop();
             if (hotKey) Native.UnregisterHotKey(mainHandle,Shortcut);
+            osd.Dispose();
             Hud.Close();
             StopEstimate();
             if (pm!=null) pm.Dispose();

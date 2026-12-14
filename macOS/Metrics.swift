@@ -68,9 +68,10 @@ enum GPUCounter {
 // Timestamp history only. Never retain a screen buffer beyond its callback.
 final class FrameClock {
     private var times = [Double]()
+    private var arrival = 0.0
     private let lock = NSLock()
 
-    func note(_ timestamp: Double) {
+    func note(_ timestamp: Double, receivedAt: Double? = nil) {
         guard timestamp.isFinite else { return }
         lock.lock()
         defer { lock.unlock() }
@@ -78,6 +79,7 @@ final class FrameClock {
             if timestamp <= last { return }
             if timestamp - last > 1.5 { times.removeAll(keepingCapacity: true) }
         }
+        arrival = receivedAt ?? timestamp
         times.append(timestamp)
         if times.count > 2048 { times.removeFirst(1024) }
         while times.count > 2 && timestamp - times[1] > 1 { times.removeFirst() }
@@ -87,7 +89,7 @@ final class FrameClock {
         lock.lock()
         defer { lock.unlock() }
         guard times.count >= 2, let first = times.first, let last = times.last,
-              now - last <= 1.5, last > first else { return nil }
+              now - arrival <= 1.5, last > first else { return nil }
         return Double(times.count - 1) / (last - first)
     }
 }
@@ -126,8 +128,8 @@ final class WindowStream: NSObject, SCStreamOutput, SCStreamDelegate {
         guard type == .screen, buffer.isValid,
               let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete else { return }
-        // ScreenCaptureKit video PTS shares the mach host clock.
-        clock.note(buffer.presentationTimeStamp.seconds)
+        // Measure intervals from the stream, but staleness on a local monotonic clock.
+        clock.note(buffer.presentationTimeStamp.seconds, receivedAt: ProcessInfo.processInfo.systemUptime)
     }
 }
 
@@ -151,6 +153,9 @@ func testMetrics() {
     precondition(clock.fps(at: 6) == nil)
     clock.note(6.05)
     precondition(abs((clock.fps(at: 6.05) ?? 0) - 20) < 0.01)
+    clock.note(6.1, receivedAt: 100)
+    precondition(abs((clock.fps(at: 100.1) ?? 0) - 20) < 0.01)
+    precondition(clock.fps(at: 102) == nil)
     var real = CPUCounter()
     _ = real.read()
     Thread.sleep(forTimeInterval: 0.25)

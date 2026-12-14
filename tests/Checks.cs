@@ -52,6 +52,7 @@ namespace FrameGauge
             Near(Load.Peak(engines),100,"GPU percentage cap");
             Near(Rtss.Decode(50,UInt32.MaxValue-49,50,6),60,"RTSS clock rollover");
             Require(!Rtss.Decode(9000,1000,2000,50).HasValue,"discard stale RTSS entries");
+            RtssOsd.Check(Require);
             var rate=new Rate();
             for (int i=0;i<=240;i++) rate.Add(i/120.0,-1);
             rate.Add(2,-1);
@@ -78,7 +79,8 @@ namespace FrameGauge
         {
             var root=(FrameworkElement)window.Content;
             window.UpdateLayout();
-            var bitmap=new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth*1.5),(int)Math.Ceiling(window.ActualHeight*1.5),144,144,PixelFormats.Pbgra32);
+            var bitmap=new RenderTargetBitmap((int)Math.Ceiling((root.ActualWidth+root.Margin.Left+root.Margin.Right)*1.5),
+                (int)Math.Ceiling((root.ActualHeight+root.Margin.Top+root.Margin.Bottom)*1.5),144,144,PixelFormats.Pbgra32);
             bitmap.Render(window);
             var png=new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bitmap));
@@ -102,7 +104,6 @@ namespace FrameGauge
                 app.MainWindow=ui.Main;
                 var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(exercise?32:250) };
                 Window test=null;
-                WindowRate capture=null;
                 int frames=0;
                 double start=0;
                 Exception failed=null;
@@ -114,8 +115,9 @@ namespace FrameGauge
                             test=new Window { Width=340,Height=150,Top=0,Left=0,ShowInTaskbar=false,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
                                               ShowActivated=false,Topmost=true,Background=Brushes.Teal,Content="FrameGauge  •  HUD test",Foreground=Brushes.White };
                             test.Show();
-                            capture=new WindowRate();
-                            capture.Start(new WindowInteropHelper(test).Handle);
+                            var box=(ComboBox)ui.Main.FindName("Game");
+                            box.ItemsSource=new[] { new Target(),new Target { Name="FrameGauge",Title="Test",Pid=Native.Self,Handle=new WindowInteropHelper(test).Handle } };
+                            box.SelectedIndex=1;
                         }
                         start=Clock.Now;
                         timer.Start();
@@ -139,8 +141,11 @@ namespace FrameGauge
                         {
                             Require(Above(handle,new WindowInteropHelper(test).Handle),"HUD above newly opened topmost window");
                             double actual=frames/(Clock.Now-start);
-                            Require(capture.FPS.HasValue && Math.Abs(capture.FPS.Value/actual-1)<0.30,
-                                "Windows Graphics Capture measured "+capture.FPS+" Hz, test timer "+actual+" Hz");
+                            string text=((TextBlock)ui.Hud.FindName("Fps")).Text;
+                            double measured;
+                            Require(Double.TryParse(text,out measured) && Math.Abs(measured/actual-1)<0.30,
+                                "Windows Graphics Capture measured "+text+" Hz, test timer "+actual+" Hz");
+                            Require(((TextBlock)ui.Hud.FindName("FpsLabel")).Text=="≈ FPS","mark estimates in the HUD");
                         }
                         Require(((TextBlock)ui.Main.FindName("Cpu")).Text!="—","live CPU");
                         log.AppendLine("CPU "+((TextBlock)ui.Main.FindName("Cpu")).Text+", GPU "+((TextBlock)ui.Main.FindName("Gpu")).Text);
@@ -164,7 +169,6 @@ namespace FrameGauge
                     {
                         if (!timer.IsEnabled)
                         {
-                            if (capture!=null) capture.Dispose();
                             if (test!=null) test.Close();
                             ui.Main.Close();
                         }
