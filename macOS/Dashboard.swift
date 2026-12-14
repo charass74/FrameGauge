@@ -130,9 +130,12 @@ struct Trace: View {
     let limit: Double
 
     var body: some View {
-        Canvas { context, size in
+        Canvas { context, size in draw(&context, size) }
+    }
+
+    private func draw(_ context: inout GraphicsContext, _ size: CGSize) {
             var grid = Path()
-            for fraction in [0.0, 0.5, 1.0] {
+            for fraction: CGFloat in [0, 0.5, 1] {
                 let y = max(1, (size.height-1) * fraction)
                 grid.move(to: CGPoint(x: 0, y: y))
                 grid.addLine(to: CGPoint(x: size.width, y: y))
@@ -142,8 +145,9 @@ struct Trace: View {
             var last: CGPoint?
             for (i, v) in points.enumerated() {
                 guard let v else { last = nil; continue }
-                let p = CGPoint(x: size.width * CGFloat(60 - points.count + i) / 59,
-                                y: 2 + (size.height - 4) * (1 - min(v/limit, 1)))
+                let x = size.width * CGFloat(60 - points.count + i) / 59
+                let level = CGFloat(1.0 - min(v/limit, 1.0))
+                let p = CGPoint(x: x, y: 2 + (size.height - 4) * level)
                 if last == nil { line.move(to: p) } else { line.addLine(to: p) }
                 last = p
             }
@@ -151,7 +155,6 @@ struct Trace: View {
             if let p = last {
                 context.fill(Path(ellipseIn: CGRect(x: p.x-3, y: p.y-3, width: 6, height: 6)), with: .color(tint))
             }
-        }
     }
 }
 
