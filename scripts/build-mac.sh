@@ -13,6 +13,7 @@ plutil -lint "$app/Contents/Info.plist"
 python3 scripts/icon.py "$work" --mac
 iconutil -c icns "$work/FrameGauge.iconset" -o "$app/Contents/Resources/FrameGauge.icns"
 for arch in arm64 x86_64; do
+    echo "Compiling $arch"
     xcrun swiftc -parse-as-library -swift-version 5 -O -target "$arch-apple-macosx13.0" macOS/*.swift \
         -framework AppKit -framework SwiftUI -framework IOKit -framework ScreenCaptureKit \
         -framework CoreMedia -o "$work/FrameGauge-$arch"
@@ -24,6 +25,7 @@ codesign --force --sign - --timestamp=none "$app"
 codesign -vv --strict --verify "$app"
 "$bin" --self-test
 if [[ "${1:-}" == "--smoke-test" ]]; then
+    echo "Checking AppKit windows and top-left HUD"
     "$bin" --smoke-test
 fi
 ln -s /Applications "$stage/Applications"

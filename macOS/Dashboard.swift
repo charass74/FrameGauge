@@ -124,36 +124,56 @@ final class Monitor: ObservableObject {
     }
 }
 
-struct Trace: View {
+// Draw with AppKit/Core Graphics. The dashboard must work even without a Metal device.
+struct Trace: NSViewRepresentable {
     let points: [Double?]
     let tint: Color
     let limit: Double
 
-    var body: some View {
-        Canvas { context, size in draw(&context, size) }
+    func makeNSView(context: Context) -> TraceView { TraceView(frame: .zero) }
+    func updateNSView(_ view: TraceView, context: Context) {
+        view.points = points
+        view.ink = NSColor(tint)
+        view.limit = limit
+        view.needsDisplay = true
     }
+}
 
-    private func draw(_ context: inout GraphicsContext, _ size: CGSize) {
-        var grid = Path()
+final class TraceView: NSView {
+    var points = [Double?]()
+    var ink = NSColor.white
+    var limit = 100.0
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let w = bounds.width - 6
+        let h = bounds.height - 6
+        guard w > 0, h > 0 else { return }
+        let grid = NSBezierPath()
         for fraction: CGFloat in [0, 0.5, 1] {
-            let y = max(1, (size.height-1) * fraction)
-            grid.move(to: CGPoint(x: 0, y: y))
-            grid.addLine(to: CGPoint(x: size.width, y: y))
+            let y = 3 + h * fraction
+            grid.move(to: NSPoint(x: 3, y: y))
+            grid.line(to: NSPoint(x: 3 + w, y: y))
         }
-        context.stroke(grid, with: .color(.white.opacity(0.09)), lineWidth: 1)
-        var line = Path()
-        var last: CGPoint?
+        NSColor.white.withAlphaComponent(0.10).setStroke()
+        grid.stroke()
+        let line = NSBezierPath()
+        line.lineJoinStyle = .round
+        line.lineCapStyle = .round
+        line.lineWidth = 2
+        var last: NSPoint?
         for (i, v) in points.enumerated() {
             guard let v else { last = nil; continue }
-            let x = size.width * CGFloat(60 - points.count + i) / 59
-            let level = CGFloat(1.0 - min(v/limit, 1.0))
-            let p = CGPoint(x: x, y: 2 + (size.height - 4) * level)
-            if last == nil { line.move(to: p) } else { line.addLine(to: p) }
+            let x = 3 + w * CGFloat(60 - points.count + i) / 59
+            let p = NSPoint(x: x, y: 3 + h * CGFloat(1.0 - min(v / limit, 1.0)))
+            if last == nil { line.move(to: p) } else { line.line(to: p) }
             last = p
         }
-        context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        ink.setStroke()
+        line.stroke()
         if let p = last {
-            context.fill(Path(ellipseIn: CGRect(x: p.x-3, y: p.y-3, width: 6, height: 6)), with: .color(tint))
+            ink.setFill()
+            NSBezierPath(ovalIn: NSRect(x: p.x-3, y: p.y-3, width: 6, height: 6)).fill()
         }
     }
 }
